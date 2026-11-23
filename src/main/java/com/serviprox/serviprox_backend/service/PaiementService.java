@@ -85,9 +85,10 @@ public class PaiementService {
                         + ". Veuillez confirmer !",
                 "PAIEMENT_RECU");
 
-        // ← Passer statut PAIEMENT_RECU
-        commande.setStatutCommande(StatutCommande.EN_COURS);
-        commande.setEtapeCourante("livraison");
+        // ← statut PAIEMENT
+        commande.setStatutCommande(StatutCommande.ATTENTE_PAIEMENT);
+        commande.setEtapeCourante(null);
+
         commandeRepository.save(commande);
 
         // ← Notifier prestataire
@@ -146,8 +147,8 @@ public class PaiementService {
         // ← Passer EN_LIVRAISON
         // (pas CLOTUREE directement !)
         var commande = paiement.getCommande();
-        commande.setStatutCommande(StatutCommande.EN_COURS);
-        commande.setEtapeCourante("livraison");
+        commande.setStatutCommande(StatutCommande.CLOTUREE);
+        commande.setEtapeCourante(null);
         commandeRepository.save(commande);
 
         // ← Notifier client

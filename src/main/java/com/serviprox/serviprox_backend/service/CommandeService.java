@@ -90,11 +90,20 @@ public class CommandeService {
                             : (cp.getConfigurationService() != null
                             ? cp.getConfigurationService().getEtapes()
                             : null);
+
+                    // --- AUTO-ACCEPTATION PRIX si pas de devis ---
+                    Boolean exigeDevis = cp.getConfigurationService() != null
+                            ? cp.getConfigurationService().getExigeDevis()
+                            : false;
+
+                    if (exigeDevis == null || !exigeDevis) {
+                        commande.setPrixAccepteClient(true);
+                    }
                     if (rawMetier != null && !rawMetier.isBlank()) {
                         String inner = rawMetier.trim()
                                 .replaceAll("^\\[", "").replaceAll("\\]$", "");
                         commande.setEtapesEffectives(
-                                "[\"CREE\",\"CONFIRMEE\"," + inner + ",\"CLOTUREE\"]");
+                                "[\"CREE\",\"CONFIRMEE\"," + inner + ",\"ATTENTE_PAIEMENT\",\"CLOTUREE\"]");
                     }
                 });
 
@@ -189,6 +198,14 @@ public class CommandeService {
                     "✅ Commande clôturée !",
                     "La commande #" + id + " a été clôturée avec succès !",
                     "COMMANDE_CLOTUREE");
+
+            if (nouveauStatut == StatutCommande.ATTENTE_PAIEMENT) {
+                fcmService.envoyerNotification(
+                        c.getClient().getId(),
+                        "💳 Paiement requis !",
+                        "Votre commande #" + id + " est terminée. Veuillez procéder au paiement.",
+                        "ATTENTE_PAIEMENT");
+            }
             fcmService.envoyerNotification(
                     c.getClient().getId(),
                     "✅ Merci pour votre confiance !",
@@ -266,10 +283,10 @@ public class CommandeService {
                 "Étape en cours : " + nouvelleEtape,
                 "ETAPE_" + nouvelleEtape.toUpperCase());
 
-        // Libérer l'agent de collecte quand l'étape "collecte" est terminée
-        if ("traitement".equals(nouvelleEtape)) {
-            libererAgent(commandeId, "COLLECTE");
-        }
+//        // Libérer l'agent de collecte quand l'étape "collecte" est terminée
+//        if ("traitement".equals(nouvelleEtape)) {
+//            libererAgent(commandeId, "COLLECTE");
+//        }
 
         evenementSuiviService.enregistrer(
                 commandeId,
@@ -334,6 +351,14 @@ public class CommandeService {
                             nouveau == StatutCommande.ANNULEE;
 
             case EN_COURS ->
+
+                    nouveau == StatutCommande.ATTENTE_PAIEMENT ||
+                            nouveau == StatutCommande.CLOTUREE ||
+                            nouveau == StatutCommande.LITIGE ||
+                            nouveau == StatutCommande.ANNULEE;
+
+            // AJOUT case ATTENTE_PAIEMENT :
+            case ATTENTE_PAIEMENT ->
                     nouveau == StatutCommande.CLOTUREE ||
                             nouveau == StatutCommande.LITIGE ||
                             nouveau == StatutCommande.ANNULEE;
@@ -507,6 +532,7 @@ public class CommandeService {
         // Ex: "collecte", "traitement", "livraison" pour le pressing
         dto.setEtapeCourante(c.getEtapeCourante());
 
+
         dto.setMontantTotal(c.getMontantTotal());
         dto.setDateCommande(c.getDateCommande() != null ? c.getDateCommande().toLocalDate() : null);
 
@@ -525,6 +551,12 @@ public class CommandeService {
         dto.setPrixCourseLivraison(c.getPrixCourseLivraison());
         dto.setDetailPrixReel(c.getDetailPrixReel());
         dto.setPrixAccepteClient(c.getPrixAccepteClient());
+
+
+        // devisEnAttente = prix fixé par prestataire mais pas encore accepté par client
+        boolean devisEnAttente = Boolean.FALSE.equals(c.getPrixAccepteClient())
+                && c.getMontantTotal() != null && c.getMontantTotal() > 0;
+        dto.setDevisEnAttente(devisEnAttente);
 
         // Infos agents via affectations
         if (c.getAffectations() != null) {

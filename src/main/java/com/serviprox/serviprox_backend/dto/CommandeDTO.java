@@ -47,4 +47,6 @@ public class CommandeDTO {
     // Ex: ["CREE","CONFIRMEE","reception","traitement","restitution","CLOTUREE"]
     // Flutter l'utilise pour afficher la barre de progression de la commande
     private String etapesEffectives;
+
+    private Boolean devisEnAttente;
 }

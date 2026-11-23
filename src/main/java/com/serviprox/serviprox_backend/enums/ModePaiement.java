@@ -5,5 +5,5 @@ public enum ModePaiement {
     WAVE,
     ORANGE_MONEY,
     // ← CORRECTION : underscore !
-    FREE_MONEY
+    YAS,
 }

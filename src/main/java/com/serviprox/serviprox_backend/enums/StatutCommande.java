@@ -5,6 +5,7 @@ public enum StatutCommande {
     CONFIRMEE,
     EN_COURS,
     CLOTUREE,
+    ATTENTE_PAIEMENT,
     ANNULEE,
     LITIGE
 }
