@@ -133,4 +133,26 @@ public class CommandeController {
                 commandeService.accepterPrix(
                         id, decision, acteurId));
     }
+
+
+    // PUT /api/commande/{id}/avancer-etape
+    // Prestataire/Agent avance l'étape métier (Couche 2)
+    // pressing  : EN_COLLECTE → EN_TRAITEMENT → EN_LIVRAISON
+    // reparation: diagnostic  → reparation    → restitution
+//    @PutMapping("/{id}/avancer-etape")
+//    public ResponseEntity<CommandeDTO> avancerEtape(
+//            @PathVariable Long id,
+//            @RequestParam String etape,
+//            @RequestParam Long acteurId) {
+//        return ResponseEntity.ok(
+//                commandeService.avancerEtape(id, etape, acteurId));
+//    }
+    // PUT /api/commande/{id}/avancer
+    // Moteur générique — navigue automatiquement dans etapesEffectives
+    @PutMapping("/{id}/avancer")
+    public ResponseEntity<CommandeDTO> avancer(
+            @PathVariable Long id,
+            @RequestParam Long acteurId) {
+        return ResponseEntity.ok(commandeService.avancer(id, acteurId));
+    }
 }

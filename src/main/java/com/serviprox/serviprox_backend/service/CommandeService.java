@@ -1,5 +1,8 @@
 package com.serviprox.serviprox_backend.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.serviprox.serviprox_backend.dto.CommandeDTO;
 import com.serviprox.serviprox_backend.dto.CommandeRequest;
 import com.serviprox.serviprox_backend.dto.LigneCommandeDTO;
@@ -11,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -27,6 +31,8 @@ public class CommandeService {
     private final AffectationRepository affectationRepository;
     private final NotificationService notificationService;
     private final FcmService fcmService;
+    // ← AJOUTER ObjectMapper pour le reconversiondes donnees  :
+    private final ObjectMapper objectMapper;
 
     // ═══════════════════════════════════════════════════════════════
     // CREATE — Client passe une commande
@@ -68,7 +74,7 @@ public class CommandeService {
                         ligneCommande.setTypePrestation(l.getTypePrestation());
                         ligneCommande.setQuantite(l.getQuantite());
                         ligneCommande.setUnite(l.getUnite());
-                        ligneCommande.setPrixUnitaire(Double.valueOf(l.getPrixUnitaire()));
+                        ligneCommande.setPrixUnitaire(l.getPrixUnitaire());
                         ligneCommande.setInstructions(l.getInstruction());
                         ligneCommande.setCommande(commande);
                         return ligneCommande;
@@ -85,6 +91,24 @@ public class CommandeService {
         // ─── SNAPSHOT étapes effectives au moment de la commande ────────────
         configPrestataireRepository.findByPrestataireId(req.getPrestataireId())
                 .ifPresent(cp -> {
+
+                    // ── VALIDATION modeDepot ───────────────────────────────
+                    String modesJson = cp.getModesDepotAcceptes();
+                    if (modesJson != null && !modesJson.isBlank()) {
+                        try {
+                            List<String> modesAutorisés = objectMapper.readValue(
+                                    modesJson, new TypeReference<List<String>>() {});
+                            if (!modesAutorisés.isEmpty()
+                                    && req.getModeDepot() != null
+                                    && !modesAutorisés.contains(req.getModeDepot())) {
+                                throw new RuntimeException(
+                                        "Mode de dépôt non autorisé : " + req.getModeDepot());
+                            }
+                        } catch (JsonProcessingException e) {
+                            // JSON mal formé → on laisse passer (log optionnel)
+                        }
+                    }
+                    // ── FIN VALIDATION --------------------------------
                     String rawMetier = cp.getEtapesPersonnalisees() != null
                             ? cp.getEtapesPersonnalisees()
                             : (cp.getConfigurationService() != null
@@ -99,11 +123,35 @@ public class CommandeService {
                     if (exigeDevis == null || !exigeDevis) {
                         commande.setPrixAccepteClient(true);
                     }
+//
                     if (rawMetier != null && !rawMetier.isBlank()) {
-                        String inner = rawMetier.trim()
-                                .replaceAll("^\\[", "").replaceAll("\\]$", "");
-                        commande.setEtapesEffectives(
-                                "[\"CREE\",\"CONFIRMEE\"," + inner + ",\"ATTENTE_PAIEMENT\",\"CLOTUREE\"]");
+                        try {
+                            List<String> etapesMetier = objectMapper.readValue(
+                                    rawMetier, new TypeReference<List<String>>() {});
+                            List<String> etapesFull = new ArrayList<>();
+                            etapesFull.add("CREE");
+                            etapesFull.add("CONFIRMEE");
+                            // Détecter étape de livraison → ATTENTE_PAIEMENT s'insère avant
+                            int idxLivraison = -1;
+                            for (int i = 0; i < etapesMetier.size(); i++) {
+                                if (etapesMetier.get(i).toUpperCase().contains("LIVRAISON")) {
+                                    idxLivraison = i; break;
+                                }
+                            }
+                            if (idxLivraison > 0) {
+                                etapesFull.addAll(etapesMetier.subList(0, idxLivraison));
+                                etapesFull.add("ATTENTE_PAIEMENT");
+                                etapesFull.addAll(etapesMetier.subList(idxLivraison, etapesMetier.size()));
+                            } else {
+                                etapesFull.addAll(etapesMetier);
+                                etapesFull.add("ATTENTE_PAIEMENT");
+                            }
+                            etapesFull.add("CLOTUREE");
+                            commande.setEtapesEffectives(objectMapper.writeValueAsString(etapesFull));
+                        } catch (JsonProcessingException e) {
+                            commande.setEtapesEffectives(
+                                    "[\"CREE\",\"CONFIRMEE\",\"ATTENTE_PAIEMENT\",\"CLOTUREE\"]");
+                        }
                     }
                 });
 
@@ -261,39 +309,100 @@ public class CommandeService {
     //   pressing    : avancerEtape(id, "traitement", agentId)
     //   reparation  : avancerEtape(id, "reparation", prestataireId)
     //   soins       : avancerEtape(id, "intervention", prestataireId)
+//    @Transactional
+//    public CommandeDTO avancerEtape(Long commandeId, String nouvelleEtape, Long acteurId) {
+//
+//        Commande c = commandeRepository.findById(commandeId)
+//                .orElseThrow(() -> new RuntimeException("Commande introuvable"));
+//
+//        if (c.getStatutCommande() != StatutCommande.EN_COURS) {
+//            throw new RuntimeException(
+//                    "Impossible d'avancer l'étape : la commande n'est pas EN_COURS");
+//        }
+//
+//        String ancienneEtape = c.getEtapeCourante();
+//        c.setEtapeCourante(nouvelleEtape);
+//        commandeRepository.save(c);
+//
+//        // Notification générique — fonctionne pour TOUT type de service
+//        fcmService.envoyerNotification(
+//                c.getClient().getId(),
+//                "📦 Mise à jour commande #" + commandeId,
+//                "Étape en cours : " + nouvelleEtape,
+//                "ETAPE_" + nouvelleEtape.toUpperCase());
+//
+////        // Libérer l'agent de collecte quand l'étape "collecte" est terminée
+////        if ("traitement".equals(nouvelleEtape)) {
+////            libererAgent(commandeId, "COLLECTE");
+////        }
+//
+//        evenementSuiviService.enregistrer(
+//                commandeId,
+//                ancienneEtape != null ? ancienneEtape : "DEBUT",
+//                nouvelleEtape,
+//                "AVANCEMENT_ETAPE",
+//                "Étape avancée : " + ancienneEtape + " → " + nouvelleEtape,
+//                acteurId);
+//
+//        return toDTO(c);
+//    }
+
     @Transactional
-    public CommandeDTO avancerEtape(Long commandeId, String nouvelleEtape, Long acteurId) {
+    public CommandeDTO avancer(Long commandeId, Long acteurId) {
 
         Commande c = commandeRepository.findById(commandeId)
                 .orElseThrow(() -> new RuntimeException("Commande introuvable"));
 
-        if (c.getStatutCommande() != StatutCommande.EN_COURS) {
-            throw new RuntimeException(
-                    "Impossible d'avancer l'étape : la commande n'est pas EN_COURS");
+        List<String> etapes;
+        try {
+            etapes = objectMapper.readValue(
+                    c.getEtapesEffectives(), new TypeReference<List<String>>() {});
+        } catch (Exception e) {
+            throw new RuntimeException("Étapes effectives invalides");
         }
 
-        String ancienneEtape = c.getEtapeCourante();
-        c.setEtapeCourante(nouvelleEtape);
-        commandeRepository.save(c);
+        final List<String> UNIVERSELS =
+                List.of("CREE","CONFIRMEE","ATTENTE_PAIEMENT","CLOTUREE","ANNULEE","LITIGE");
 
-        // Notification générique — fonctionne pour TOUT type de service
+        // Position actuelle dans la liste
+        String positionActuelle = (c.getStatutCommande() == StatutCommande.EN_COURS
+                && c.getEtapeCourante() != null)
+                ? c.getEtapeCourante()
+                : c.getStatutCommande().name();
+
+        int idx = etapes.indexOf(positionActuelle);
+        if (idx < 0 || idx >= etapes.size() - 1) {
+            throw new RuntimeException("Impossible d'avancer depuis : " + positionActuelle);
+        }
+
+        String ancienStatut = c.getStatutCommande().name();
+        String prochaine = etapes.get(idx + 1);
+
+        if (UNIVERSELS.contains(prochaine)) {
+            // Statut universel → changer statutCommande
+            c.setStatutCommande(StatutCommande.valueOf(prochaine));
+            if (!prochaine.equals("EN_COURS")) {
+                c.setEtapeCourante(null);
+            }
+        } else {
+            // Étape métier → EN_COURS + changer etapeCourante
+            c.setStatutCommande(StatutCommande.EN_COURS);
+            c.setEtapeCourante(prochaine);
+        }
+
         fcmService.envoyerNotification(
                 c.getClient().getId(),
-                "📦 Mise à jour commande #" + commandeId,
-                "Étape en cours : " + nouvelleEtape,
-                "ETAPE_" + nouvelleEtape.toUpperCase());
+                "📦 Commande #" + commandeId + " mise à jour",
+                "Étape : " + prochaine,
+                "AVANCEMENT_" + prochaine.toUpperCase());
 
-//        // Libérer l'agent de collecte quand l'étape "collecte" est terminée
-//        if ("traitement".equals(nouvelleEtape)) {
-//            libererAgent(commandeId, "COLLECTE");
-//        }
+        commandeRepository.save(c);
 
         evenementSuiviService.enregistrer(
-                commandeId,
-                ancienneEtape != null ? ancienneEtape : "DEBUT",
-                nouvelleEtape,
-                "AVANCEMENT_ETAPE",
-                "Étape avancée : " + ancienneEtape + " → " + nouvelleEtape,
+                commandeId, ancienStatut,
+                c.getStatutCommande().name(),
+                "AVANCEMENT",
+                positionActuelle + " → " + prochaine,
                 acteurId);
 
         return toDTO(c);

@@ -99,7 +99,7 @@ public class DevisService {
             throw new RuntimeException("Ce devis a déjà été traité:"+ devis.getStatut());
 
         }
-        devis.setStatut(StatutDevis.VALIDE);
+        devis.setStatut(StatutDevis.ACCEPTE);
         devis.setDateValidation(LocalDateTime.now());
         Devis saved = devisRepository.save(devis);
 

@@ -7,6 +7,6 @@ public class LigneCommandeRequest {
     private  String typePrestation;
     private Double  quantite;
     private String  unite;
-    private String  prixUnitaire;
+    private Double  prixUnitaire;
     private String  instruction;
 }
