@@ -138,4 +138,10 @@ public class ConfigurationService {
     // L'admin active/désactive via React sans toucher au code.
     @Column
     private Boolean actif = true;
+
+    // ─── MODE PAIEMENT (Couche 2 configurable) ───────────────────────
+    // false = espèces (défaut) ; true = Wave / Orange Money / Yas
+    // Le prestataire active le paiement en ligne via sa config — zéro code.
+    @Column
+    private Boolean acceptePaiementEnLigne = false;
 }

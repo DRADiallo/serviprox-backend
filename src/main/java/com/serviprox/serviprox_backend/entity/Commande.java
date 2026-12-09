@@ -84,6 +84,12 @@ public class Commande {
     @Column(columnDefinition = "TEXT")
     private String detailPrixReel;
 
+    // ─── SNAPSHOT PAIEMENT (capturé à la création) ──────────────────
+    // Comme etapesEffectives : même si le prestataire change sa config
+    // plus tard, la commande garde les conditions d'origine.
+        @Column
+    private Boolean acceptePaiementEnLigne = false;
+
     @ManyToOne
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;

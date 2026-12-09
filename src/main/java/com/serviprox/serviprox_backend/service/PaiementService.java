@@ -86,7 +86,7 @@ public class PaiementService {
                 "PAIEMENT_RECU");
 
         // ← statut PAIEMENT
-        commande.setStatutCommande(StatutCommande.ATTENTE_PAIEMENT);
+        commande.setStatutCommande(StatutCommande.CLOTUREE); // ← client paie → clôture directe
         commande.setEtapeCourante(null);
 
         commandeRepository.save(commande);

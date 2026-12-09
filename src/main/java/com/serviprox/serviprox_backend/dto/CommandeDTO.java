@@ -49,4 +49,13 @@ public class CommandeDTO {
     private String etapesEffectives;
 
     private Boolean devisEnAttente;
+
+    // Mode paiement snapshot — lu par Flutter pour afficher le bon flow
+    private Boolean acceptePaiementEnLigne;
+
+    // Trace du paiement : lue depuis Paiement, alimente le reçu côté client
+    private String operateurPaiement;   // WAVE | ORANGE_MONEY | YAS | ESPECES
+    private String transactionId;       // référence opérateur (null en espèces)
+    private Double montantPaye;
+    private String datePaiement;        // ISO-8601
 }

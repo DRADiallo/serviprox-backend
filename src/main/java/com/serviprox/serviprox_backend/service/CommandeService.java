@@ -123,6 +123,17 @@ public class CommandeService {
                     if (exigeDevis == null || !exigeDevis) {
                         commande.setPrixAccepteClient(true);
                     }
+
+                    // ─── SNAPSHOT mode paiement (Couche 2) ───────────────────────────
+                    // Capturé comme exigeDevis : lit la config du prestataire au moment
+                    // de la création → la commande garde les conditions d'origine.
+                    Boolean acceptePaiement = cp.getConfigurationService() != null
+                            ? cp.getConfigurationService().getAcceptePaiementEnLigne()
+                            : false;
+                    commande.setAcceptePaiementEnLigne(Boolean.TRUE.equals(acceptePaiement));
+
+
+
 //
                     if (rawMetier != null && !rawMetier.isBlank()) {
                         try {
@@ -696,6 +707,18 @@ public class CommandeService {
                 ld.setMontantLigne(l.getQuantite() * l.getPrixUnitaire());
                 return ld;
             }).collect(Collectors.toList()));
+        }
+        dto.setAcceptePaiementEnLigne(
+                Boolean.TRUE.equals(c.getAcceptePaiementEnLigne()));
+
+        var pmt = c.getPaiement();
+        if (pmt != null) {
+            dto.setOperateurPaiement(pmt.getMode() != null ? pmt.getMode().name() : null);
+            dto.setTransactionId(pmt.getReferenceTransaction());
+            dto.setMontantPaye(pmt.getMontant());
+            var dateTrace = pmt.getDateConfirmation() != null
+                    ? pmt.getDateConfirmation() : pmt.getDatePaiement();
+            dto.setDatePaiement(dateTrace != null ? dateTrace.toString() : null);
         }
 
         return dto;
