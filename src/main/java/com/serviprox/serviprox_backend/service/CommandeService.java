@@ -127,10 +127,9 @@ public class CommandeService {
                     // ─── SNAPSHOT mode paiement (Couche 2) ───────────────────────────
                     // Capturé comme exigeDevis : lit la config du prestataire au moment
                     // de la création → la commande garde les conditions d'origine.
-                    Boolean acceptePaiement = cp.getConfigurationService() != null
-                            ? cp.getConfigurationService().getAcceptePaiementEnLigne()
-                            : false;
-                    commande.setAcceptePaiementEnLigne(Boolean.TRUE.equals(acceptePaiement));
+                    commande.setAcceptePaiementEnLigne(
+                            cp.getConfigurationService() != null
+                                    && Boolean.TRUE.equals(cp.getConfigurationService().getAcceptePaiementEnLigne()));
 
 
 

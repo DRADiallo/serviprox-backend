@@ -89,6 +89,15 @@ public class PaiementService {
         commande.setStatutCommande(StatutCommande.CLOTUREE); // ← client paie → clôture directe
         commande.setEtapeCourante(null);
 
+        // En ligne : l'opérateur garantit le débit → trace complète tout de suite.
+        // Espèces : reste EN_ATTENTE jusqu'à confirmerPaiement() par le prestataire.
+        boolean enLigne = mode != ModePaiement.ESPECES;
+        paiement.setConfirmeClient(enLigne);
+        if (enLigne) {
+            paiement.setStatut(StatutPaiement.EFFECTUE);
+            paiement.setDatePaiement(LocalDateTime.now());
+        }
+
         commandeRepository.save(commande);
 
         // ← Notifier prestataire
