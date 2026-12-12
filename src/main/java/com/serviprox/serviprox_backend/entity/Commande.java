@@ -90,6 +90,12 @@ public class Commande {
         @Column
     private Boolean acceptePaiementEnLigne = false;
 
+
+
+    // ─── SNAPSHOT constat de quantité (copie figée de la Couche 2 à la création) ───
+    @Column(columnDefinition = "TEXT")
+    private String constatQuantite;
+
     @ManyToOne
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;

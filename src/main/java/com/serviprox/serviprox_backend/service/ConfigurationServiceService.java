@@ -93,6 +93,8 @@ public class ConfigurationServiceService {
             existing.setExigeDevis(nouveau.getExigeDevis());
         if (nouveau.getExigePreuve() != null)
             existing.setExigePreuve(nouveau.getExigePreuve());
+        if (nouveau.getConstatQuantite() != null)
+            existing.setConstatQuantite(nouveau.getConstatQuantite());
 
         return configServiceRepo.save(existing);
     }

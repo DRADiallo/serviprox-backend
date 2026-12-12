@@ -144,4 +144,10 @@ public class ConfigurationService {
     // Le prestataire active le paiement en ligne via sa config — zéro code.
     @Column
     private Boolean acceptePaiementEnLigne = false;
+
+
+    // ─── CONSTAT DE QUANTITÉ (Couche 2 — change selon le service) ───
+    // JSON : unités, mots et contrôles du constat. null → règles neutres.
+    @Column(columnDefinition = "TEXT")
+    private String constatQuantite;
 }

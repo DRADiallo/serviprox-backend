@@ -131,7 +131,9 @@ public class CommandeService {
                             cp.getConfigurationService() != null
                                     && Boolean.TRUE.equals(cp.getConfigurationService().getAcceptePaiementEnLigne()));
 
-
+                    if (cp.getConfigurationService() != null) {
+                        commande.setConstatQuantite(cp.getConfigurationService().getConstatQuantite());
+                    }
 
 //
                     if (rawMetier != null && !rawMetier.isBlank()) {
@@ -514,6 +516,8 @@ public class CommandeService {
                         + commande.getPrixCourseCollecte()
                         + commande.getPrixCourseLivraison());
 
+        ConstatLignes.appliquer(commande, detailPrixReel);
+
         commandeRepository.save(commande);
 
         fcmService.envoyerNotification(
@@ -665,6 +669,7 @@ public class CommandeService {
         dto.setNomClient(c.getClient().getNom() + " " + c.getClient().getPrenom());
         dto.setTelephoneClient(c.getClient().getTelephone());
         dto.setEtapesEffectives(c.getEtapesEffectives());
+        dto.setConstatQuantite(c.getConstatQuantite());
         dto.setPrixParTypePrestations(c.getPrixParTypePrestations());
         dto.setPrixCourseCollecte(c.getPrixCourseCollecte());
         dto.setPrixCourseLivraison(c.getPrixCourseLivraison());
@@ -704,6 +709,7 @@ public class CommandeService {
                 ld.setQuantite(l.getQuantite());
                 ld.setPrixUnitaire(l.getPrixUnitaire());
                 ld.setMontantLigne(l.getQuantite() * l.getPrixUnitaire());
+                ld.setUnite(l.getUnite());
                 return ld;
             }).collect(Collectors.toList()));
         }
@@ -718,6 +724,7 @@ public class CommandeService {
             var dateTrace = pmt.getDateConfirmation() != null
                     ? pmt.getDateConfirmation() : pmt.getDatePaiement();
             dto.setDatePaiement(dateTrace != null ? dateTrace.toString() : null);
+            dto.setDateHeureCommande(c.getDateCommande() != null ? c.getDateCommande().toString() : null);
         }
 
         return dto;

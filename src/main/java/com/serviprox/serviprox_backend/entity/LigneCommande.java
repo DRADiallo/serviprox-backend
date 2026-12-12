@@ -21,6 +21,12 @@ public class LigneCommande {
     @Column(nullable = false)
     private Double quantite;
 
+    // Quantité annoncée par le client, gardée quand le prestataire la corrige après
+    // constat : `quantite` devient alors la quantité constatée (celle qui est facturée).
+    // null = ligne jamais corrigée. Voir ConstatLignes.
+    @Column
+    private Double quantiteDeclaree;
+
     @Column
     private String unite; // KG ou PIECE
 
