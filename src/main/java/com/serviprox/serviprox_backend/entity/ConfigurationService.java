@@ -150,4 +150,9 @@ public class ConfigurationService {
     // JSON : unités, mots et contrôles du constat. null → règles neutres.
     @Column(columnDefinition = "TEXT")
     private String constatQuantite;
+
+
+    // ─── MISSIONS DE L'AGENT (Couche 2) ───
+    @Column(columnDefinition = "TEXT")
+    private String missionsAgent;
 }

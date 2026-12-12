@@ -38,6 +38,12 @@ public class Affectation {
     private String typeAffectation;
 
 
+    // ── Module « mission » : où en est l'agent ──
+    @Column
+    private String etapeMission;          // code de la dernière étape validée
+
+    @Column(columnDefinition = "TEXT")
+    private String journalMission;        // heure de chaque étape validée (JSON)
 
     @ManyToOne
     @JoinColumn(name = "agentLivreur_id")

@@ -1,0 +1,192 @@
+package com.serviprox.serviprox_backend.config;
+
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * COUCHE 2 — valeurs d'amorçage de ConfigurationService.missionsAgent
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * Ce sont des DONNÉES de configuration, pas de la logique : même rôle que les JSON
+ * « etapes », « champsCommande » et « constatQuantite » de DataSeeder / ConstatDefauts.
+ * Elles décrivent ce qui change d'un service à l'autre dans le travail de terrain :
+ *
+ *   pressing   : Collecte (client → atelier) et Livraison (atelier → client)
+ *   réparation : Prise en charge, Intervention sur site, Restitution
+ *   soins      : Intervention à domicile, avec mesure de la durée de la prestation
+ *
+ * L'administrateur peut les modifier (back-office React) et un nouveau service peut
+ * naître avec ses propres missions, sans toucher au code Java ni à Flutter.
+ * Le format est expliqué dans MissionConfig.
+ *
+ * Classe sans Spring : les valeurs sont testables seules.
+ */
+public final class MissionDefauts {
+
+    private MissionDefauts() {
+    }
+
+    /** Pressing : l'agent collecte chez le client puis remet à l'atelier ; l'inverse à la livraison. */
+    public static final String PRESSING = """
+            {
+              "missions": [
+                {
+                  "code": "COLLECTE",
+                  "libelle": "Collecte chez le client",
+                  "icone": "domicile",
+                  "couleur": "vert",
+                  "etapeCommande": "collecte",
+                  "consignes": "Vérifiez le contenu avec le client avant de partir, puis photographiez les articles.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre agent est en route pour la collecte." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré les articles", "cible": "CLIENT",
+                      "preuve": "COLLECTE_CLIENT", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Articles remis au prestataire", "cible": "PRESTATAIRE",
+                      "arrivee": true, "preuve": "RECEPTION_PRESTATAIRE",
+                      "notifie": "PRESTATAIRE", "message": "Les articles collectés sont arrivés à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "LIVRAISON",
+                  "libelle": "Livraison au client",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "livraison",
+                  "consignes": "Remettez la commande au client et photographiez la remise.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher la commande", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré la commande à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre commande est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "LIVRE", "libelle": "Commande remise au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE", "message": "La commande a été remise au client." }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Réparation : prise en charge de l'équipement, intervention sur site, restitution. */
+    public static final String REPARATION = """
+            {
+              "missions": [
+                {
+                  "code": "PRISE_EN_CHARGE",
+                  "libelle": "Prise en charge de l'équipement",
+                  "icone": "outil",
+                  "couleur": "ambre",
+                  "etapeCommande": "diagnostic",
+                  "consignes": "Constatez l'état de l'appareil avec le client et photographiez-le avant de l'emporter.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route pour prendre votre équipement." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "ETAT_CONSTATE", "libelle": "État de l'équipement constaté", "cible": "CLIENT",
+                      "preuve": "AVANT_INTERVENTION", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Équipement remis à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true, "notifie": "PRESTATAIRE",
+                      "message": "L'équipement du client est arrivé à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "INTERVENTION_SITE",
+                  "libelle": "Intervention sur site",
+                  "icone": "outil",
+                  "couleur": "violet",
+                  "etapeCommande": "reparation",
+                  "consignes": "Photographiez l'appareil avant et après l'intervention.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true, "preuve": "AVANT_INTERVENTION" },
+                    { "code": "INTERVENTION", "libelle": "Début de l'intervention", "cible": "CLIENT",
+                      "chrono": true },
+                    { "code": "TERMINEE", "libelle": "Intervention terminée", "cible": "CLIENT",
+                      "preuve": "APRES_INTERVENTION", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE", "message": "L'intervention sur site est terminée." }
+                  ]
+                },
+                {
+                  "code": "RESTITUTION",
+                  "libelle": "Restitution de l'équipement",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "restitution",
+                  "consignes": "Faites tester l'appareil par le client avant de le lui laisser.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher l'équipement", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré l'équipement", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre équipement réparé est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RESTITUE", "libelle": "Équipement restitué au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE" }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Soins : l'intervenant se rend chez le client ; la durée de la prestation est mesurée. */
+    public static final String SOINS = """
+            {
+              "missions": [
+                {
+                  "code": "INTERVENTION_DOMICILE",
+                  "libelle": "Intervention à domicile",
+                  "icone": "soin",
+                  "couleur": "violet",
+                  "etapeCommande": "intervention",
+                  "consignes": "Présentez-vous, confirmez la prestation avec le client, puis démarrez la prestation.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre intervenant est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true, "notifie": "CLIENT", "message": "Votre intervenant est arrivé." },
+                    { "code": "PRESTATION", "libelle": "Début de la prestation", "cible": "CLIENT",
+                      "chrono": true },
+                    { "code": "PRESTATION_TERMINEE", "libelle": "Prestation terminée", "cible": "CLIENT",
+                      "notifie": "PRESTATAIRE", "message": "La prestation à domicile est terminée." }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Clés = ConfigurationService.typeService en minuscules (comme dans DataSeeder). */
+    private static final Map<String, String> PAR_SERVICE = Map.of(
+            "pressing", PRESSING,
+            "reparation", REPARATION,
+            "soins", SOINS);
+
+    /**
+     * La configuration à écrire pour ce service, ou null s'il n'y a rien à écrire :
+     *   • le service a déjà une configuration (modifiée ou non par l'admin) → on n'y touche JAMAIS ;
+     *   • le service n'est pas l'un des trois services de base → il n'a pas de mission configurée
+     *     (les missions neutres s'appliquent).
+     */
+    public static String aCompleter(String typeService, String configurationActuelle) {
+        if (configurationActuelle != null && !configurationActuelle.isBlank()) {
+            return null;
+        }
+        if (typeService == null) {
+            return null;
+        }
+        return PAR_SERVICE.get(typeService.trim().toLowerCase(Locale.ROOT));
+    }
+}
