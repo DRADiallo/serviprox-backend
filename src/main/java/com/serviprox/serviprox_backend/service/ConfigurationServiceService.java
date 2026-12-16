@@ -95,6 +95,10 @@ public class ConfigurationServiceService {
             existing.setExigePreuve(nouveau.getExigePreuve());
         if (nouveau.getConstatQuantite() != null)
             existing.setConstatQuantite(nouveau.getConstatQuantite());
+        if (nouveau.getMissionsAgent() != null)
+            existing.setMissionsAgent(nouveau.getMissionsAgent());
+        if (nouveau.getFichesEtapes() != null)
+            existing.setFichesEtapes(nouveau.getFichesEtapes());
 
         return configServiceRepo.save(existing);
     }

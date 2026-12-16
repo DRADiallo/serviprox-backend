@@ -155,4 +155,8 @@ public class ConfigurationService {
     // ─── MISSIONS DE L'AGENT (Couche 2) ───
     @Column(columnDefinition = "TEXT")
     private String missionsAgent;
+
+
+    @Column(columnDefinition = "TEXT")
+    private String fichesEtapes;
 }
