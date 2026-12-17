@@ -37,6 +37,8 @@ public final class MissionDefauts {
                   "icone": "domicile",
                   "couleur": "vert",
                   "etapeCommande": "collecte",
+                  "avantBilan": true,
+                  "modesDepot": ["Collecte domicile", "Collecte à domicile"],
                   "consignes": "Vérifiez le contenu avec le client avant de partir, puis photographiez les articles.",
                   "etapes": [
                     { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
@@ -85,6 +87,8 @@ public final class MissionDefauts {
                   "icone": "outil",
                   "couleur": "ambre",
                   "etapeCommande": "diagnostic",
+                  "avantBilan": true,
+                  "modesDepot": ["Collecte domicile", "Collecte à domicile"],
                   "consignes": "Constatez l'état de l'appareil avec le client et photographiez-le avant de l'emporter.",
                   "etapes": [
                     { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",

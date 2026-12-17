@@ -197,4 +197,14 @@ public class MissionAgentController {
     private static ResponseEntity<Map<String, String>> reponseErreur(HttpStatus statut, String message) {
         return ResponseEntity.status(statut).body(Map.of("error", message != null ? message : "Erreur"));
     }
+
+    // ═══ Mission à terminer avant le bilan (règle lue dans la configuration : voir PrealableBilan) ═══
+
+    private final com.serviprox.serviprox_backend.service.PrealableBilanService prealableBilanService;
+
+    /** GET /api/mission-agent/commande/{id}/prealable — requis, statut, agent, bloque, message. */
+    @GetMapping("/commande/{commandeId}/prealable")
+    public ResponseEntity<?> prealableBilan(@PathVariable Long commandeId, Authentication auth) {
+        return executer(() -> prealableBilanService.etat(commandeId, acces(auth)));
+    }
 }

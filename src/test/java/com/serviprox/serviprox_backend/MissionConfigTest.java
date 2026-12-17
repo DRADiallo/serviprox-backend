@@ -1,9 +1,6 @@
 package com.serviprox.serviprox_backend;
 
 import com.serviprox.serviprox_backend.config.MissionDefauts;
-import com.serviprox.serviprox_backend.service.MissionConfig;
-import com.serviprox.serviprox_backend.service.MissionConfig.Etape;
-import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -144,10 +141,10 @@ class MissionConfigTest {
 
     @Test
     void libellesTropLongsSontTronquesEtLeVideRetombeSurLeDefaut() {
-        String long90 = "x".repeat(90);
-        TypeMission t = premier("{\"missions\":[{\"code\":\"M\",\"libelle\":\"" + long90 + "\",\"etapes\":["
+        String long120 = "x".repeat(120);
+        TypeMission t = premier("{\"missions\":[{\"code\":\"M\",\"libelle\":\"" + long120 + "\",\"etapes\":["
                 + "{\"code\":\"E\",\"libelle\":\"   \"}]}]}");
-        assertEquals(80, t.libelle().length());
+        assertEquals(100, t.libelle().length());
         assertEquals("E", t.etapes().get(0).libelle());
     }
 

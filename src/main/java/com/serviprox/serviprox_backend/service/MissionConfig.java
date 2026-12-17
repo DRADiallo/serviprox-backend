@@ -77,7 +77,19 @@ public final class MissionConfig {
 
     /** Un type de mission : son identifiant, son vocabulaire et ses étapes dans l'ordre. */
     public record TypeMission(String code, String libelle, String icone, String couleur,
-                              String consignes, String etapeCommande, List<Etape> etapes) {
+                              String consignes, String etapeCommande, List<Etape> etapes,
+                              boolean avantBilan, List<String> modesDepot) {
+
+        /** Forme sans règle « avant le bilan » (missions neutres, anciennes configurations). */
+        public TypeMission(String code, String libelle, String icone, String couleur,
+                           String consignes, String etapeCommande, List<Etape> etapes) {
+            this(code, libelle, icone, couleur, consignes, etapeCommande, etapes, false, List.of());
+        }
+
+        /** Une liste absente devient une liste vide : jamais de null. */
+        public TypeMission {
+            modesDepot = modesDepot == null ? List.of() : List.copyOf(modesDepot);
+        }
 
         /** Position de l'étape (0 = première) ; −1 si absente. La casse est ignorée. */
         public int indexDe(String codeEtape) {
@@ -206,7 +218,31 @@ public final class MissionConfig {
                 cle(n, "couleur"),
                 vide(tronque(texte(n, "consignes"), MAX_TEXTE)),
                 vide(etapeCommande),
-                List.copyOf(etapes));
+                List.copyOf(etapes),
+                n.path("avantBilan").asBoolean(false),
+                lireModes(n.path("modesDepot")));
+    }
+
+    private static final int MAX_MODES = 10;
+
+    /** Modes de dépôt listés (« Collecte domicile »…), nettoyés ; absents ou abîmés, ils donnent une liste vide. */
+    private static List<String> lireModes(JsonNode liste) {
+        List<String> modes = new ArrayList<>();
+        if (liste != null && liste.isArray()) {
+            for (JsonNode m : liste) {
+                if (modes.size() >= MAX_MODES) {
+                    break;
+                }
+                if (m == null || !m.isTextual()) {
+                    continue;
+                }
+                String mode = tronque(m.asText("").trim(), MAX_LIBELLE);
+                if (!mode.isEmpty() && !modes.contains(mode)) {
+                    modes.add(mode);
+                }
+            }
+        }
+        return List.copyOf(modes);
     }
 
     private static Etape lireEtape(JsonNode e) {

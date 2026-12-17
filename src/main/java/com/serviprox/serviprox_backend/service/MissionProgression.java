@@ -1,8 +1,5 @@
 package com.serviprox.serviprox_backend.service;
 
-import com.serviprox.serviprox_backend.service.MissionConfig.Etape;
-import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
-
 import java.util.List;
 
 /**

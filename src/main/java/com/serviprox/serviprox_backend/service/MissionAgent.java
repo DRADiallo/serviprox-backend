@@ -26,8 +26,6 @@ import com.serviprox.serviprox_backend.repository.ConfigPrestataireRepository;
 import com.serviprox.serviprox_backend.repository.LieuCommandeRepository;
 import com.serviprox.serviprox_backend.repository.PreuveRealisationRepository;
 import com.serviprox.serviprox_backend.repository.ProfilVitrineRepository;
-import com.serviprox.serviprox_backend.service.MissionConfig.Etape;
-import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,6 +98,7 @@ public class MissionAgent {
     private final ConfigPrestataireRepository configPrestataireRepository;
     private final PreuveRealisationRepository preuveRealisationRepository;
     private final NotificationService notificationService;
+    private final RetraitMission retraitMission;
     private final FcmService fcmService;
     private final EvenementSuiviService evenementSuiviService;
     private final CommandeService commandeService;
@@ -431,6 +430,8 @@ public class MissionAgent {
         affectationRepository.findByCommandeIdAndTypeAffectation(commandeId, code)
                 .filter(x -> MissionProgression.REFUSEE.equals(x.getStatut()))
                 .ifPresent(affectationRepository::delete);
+        // Mission restée sans réponse : on la retire à son agent (le prestataire peut alors la confier à un autre)
+        retraitMission.retirerSiSansReponse(commandeId, code, agent, acces.utilisateurId());
         affectationRepository.flush();
 
         // Messages clairs (400) plutôt qu'une erreur serveur : CommandeService les refuserait ensuite
