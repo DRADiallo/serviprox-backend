@@ -53,6 +53,9 @@ public class CommandeDTO {
     // Mode paiement snapshot — lu par Flutter pour afficher le bon flow
     private Boolean acceptePaiementEnLigne;
 
+    // Choix du client avant le paiement : true = livraison à domicile, false = retrait, null = pas encore choisi
+    private Boolean livraisonDemandee;
+
 
     // Règles du constat (JSON, copie figée) lues par Flutter ; null → règles neutres
     private String constatQuantite;

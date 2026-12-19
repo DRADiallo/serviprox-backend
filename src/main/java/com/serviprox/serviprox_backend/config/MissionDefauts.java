@@ -1,5 +1,8 @@
 package com.serviprox.serviprox_backend.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -27,8 +30,68 @@ public final class MissionDefauts {
     private MissionDefauts() {
     }
 
-    /** Pressing : l'agent collecte chez le client puis remet à l'atelier ; l'inverse à la livraison. */
+    /**
+     * Pressing : l'agent collecte chez le client puis remet à l'atelier ; l'inverse à la livraison.
+     * La livraison est AU CHOIX DU CLIENT ("optionClient") : il choisit avant de payer, puis confirme la réception
+     * (voir LivraisonClient). Les phrases de la question viennent d'ici, pas du code.
+     */
     public static final String PRESSING = """
+            {
+              "missions": [
+                {
+                  "code": "COLLECTE",
+                  "libelle": "Collecte chez le client",
+                  "icone": "domicile",
+                  "couleur": "vert",
+                  "etapeCommande": "collecte",
+                  "avantBilan": true,
+                  "modesDepot": ["Collecte domicile", "Collecte à domicile"],
+                  "consignes": "Vérifiez le contenu avec le client avant de partir, puis photographiez les articles.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre agent est en route pour la collecte." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré les articles", "cible": "CLIENT",
+                      "preuve": "COLLECTE_CLIENT", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Articles remis au prestataire", "cible": "PRESTATAIRE",
+                      "arrivee": true, "preuve": "RECEPTION_PRESTATAIRE",
+                      "notifie": "PRESTATAIRE", "message": "Les articles collectés sont arrivés à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "LIVRAISON",
+                  "libelle": "Livraison au client",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "livraison",
+                  "optionClient": true,
+                  "questionClient": "Souhaitez-vous être livré à domicile ?",
+                  "reponseOui": "Oui, livrez-moi",
+                  "reponseNon": "Non, je viendrai récupérer ma commande",
+                  "consignes": "Remettez la commande au client et photographiez la remise.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher la commande", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré la commande à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre commande est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "LIVRE", "libelle": "Commande remise au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "CLIENT",
+                      "message": "Votre commande vous a été remise. Vérifiez-la, puis confirmez la réception dans l'application." }
+                  ]
+                }
+              ]
+            }
+            """;
+
+
+    /** Première version de départ du pressing (avant le choix de la livraison par le client) : voir ANCIENNES_VERSIONS. */
+    private static final String PRESSING_V1 = """
             {
               "missions": [
                 {
@@ -179,18 +242,49 @@ public final class MissionDefauts {
             "soins", SOINS);
 
     /**
+     * Versions de départ DÉJÀ livrées, remplacées par la version actuelle tant que personne ne les a modifiées.
+     * (Une configuration modifiée par l'administrateur ne correspond à aucune d'elles : elle n'est jamais touchée.)
+     */
+    private static final Map<String, List<String>> ANCIENNES_VERSIONS = Map.of(
+            "pressing", List.of(PRESSING_V1));
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    /**
      * La configuration à écrire pour ce service, ou null s'il n'y a rien à écrire :
-     *   • le service a déjà une configuration (modifiée ou non par l'admin) → on n'y touche JAMAIS ;
+     *   • le service n'a pas de configuration → on écrit celle de départ ;
+     *   • le service a une ancienne version de départ, jamais modifiée (même contenu, mise en page ou ordre
+     *     des clés ignorés) → on la remplace par la version actuelle ;
+     *   • toute autre configuration (modifiée par l'admin) → on n'y touche JAMAIS ;
      *   • le service n'est pas l'un des trois services de base → il n'a pas de mission configurée
      *     (les missions neutres s'appliquent).
      */
     public static String aCompleter(String typeService, String configurationActuelle) {
-        if (configurationActuelle != null && !configurationActuelle.isBlank()) {
-            return null;
-        }
         if (typeService == null) {
             return null;
         }
-        return PAR_SERVICE.get(typeService.trim().toLowerCase(Locale.ROOT));
+        String cle = typeService.trim().toLowerCase(Locale.ROOT);
+        String actuelle = PAR_SERVICE.get(cle);
+        if (actuelle == null) {
+            return null;
+        }
+        if (configurationActuelle == null || configurationActuelle.isBlank()) {
+            return actuelle;
+        }
+        for (String ancienne : ANCIENNES_VERSIONS.getOrDefault(cle, List.of())) {
+            if (memeContenu(ancienne, configurationActuelle)) {
+                return actuelle;
+            }
+        }
+        return null;
+    }
+
+    /** Deux textes JSON qui disent la même chose (mise en page et ordre des clés ignorés) ; faux si l'un est illisible. */
+    private static boolean memeContenu(String a, String b) {
+        try {
+            return MAPPER.readTree(a).equals(MAPPER.readTree(b));
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

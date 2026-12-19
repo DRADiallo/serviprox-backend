@@ -87,10 +87,23 @@ public class Commande {
     // ─── SNAPSHOT PAIEMENT (capturé à la création) ──────────────────
     // Comme etapesEffectives : même si le prestataire change sa config
     // plus tard, la commande garde les conditions d'origine.
-        @Column
+    @Column
     private Boolean acceptePaiementEnLigne = false;
 
+    // ─── LIVRAISON À DOMICILE : choix du client, fait AVANT le paiement ──────
+    // null  → pas encore choisi (ou le service ne propose pas ce choix)
+    // true  → le client veut être livré : après son paiement la commande passe à l'étape de livraison
+    //         et ne se clôture que lorsque le client a confirmé la réception ET que le prestataire la clôture
+    //         (LivraisonClientService)
+    // false → le client vient récupérer sa commande : le paiement clôture la commande
+    @Column
+    private Boolean livraisonDemandee;
 
+    // ─── LIVRAISON À DOMICILE : réception confirmée par le client ─────────────
+    // null → le client n'a pas (encore) confirmé avoir reçu et vérifié sa commande
+    // date → « tout est conforme » : le prestataire peut alors clôturer la commande (LivraisonClientService)
+    @Column
+    private LocalDateTime receptionConfirmeeLe;
 
     // ─── SNAPSHOT constat de quantité (copie figée de la Couche 2 à la création) ───
     @Column(columnDefinition = "TEXT")

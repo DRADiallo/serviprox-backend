@@ -10,6 +10,7 @@ import com.serviprox.serviprox_backend.enums.StatutCommande;
 import com.serviprox.serviprox_backend.repository.AffectationRepository;
 import com.serviprox.serviprox_backend.repository.CommandeRepository;
 import com.serviprox.serviprox_backend.repository.ConfigPrestataireRepository;
+import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

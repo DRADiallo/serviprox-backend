@@ -1,6 +1,9 @@
 package com.serviprox.serviprox_backend;
 
 import com.serviprox.serviprox_backend.config.MissionDefauts;
+import com.serviprox.serviprox_backend.service.MissionConfig;
+import com.serviprox.serviprox_backend.service.MissionConfig.Etape;
+import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;

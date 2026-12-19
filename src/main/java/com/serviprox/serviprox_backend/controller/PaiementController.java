@@ -1,6 +1,7 @@
 package com.serviprox.serviprox_backend.controller;
 
 import com.serviprox.serviprox_backend.dto.PaiementDTO;
+import com.serviprox.serviprox_backend.service.LivraisonClientService;
 import com.serviprox.serviprox_backend.service.PaiementService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,13 @@ import java.util.Map;
 public class PaiementController {
 
     private  final PaiementService paiementService;
+
+    // Le client doit d'abord choisir (livraison ou retrait) : 400 avec le message en français
+    // plutôt qu'une erreur serveur (voir LivraisonClientService)
+    @ExceptionHandler(LivraisonClientService.ChoixRequis.class)
+    public ResponseEntity<Map<String, String>> choixRequis(LivraisonClientService.ChoixRequis e) {
+        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    }
 
     // POST /api/paiement/commande/{commandeId}
     // Client initie le paiement

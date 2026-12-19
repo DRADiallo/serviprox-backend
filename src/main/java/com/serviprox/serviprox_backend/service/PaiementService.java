@@ -22,6 +22,7 @@ public class PaiementService {
     private final CommandeRepository commandeRepository;
     private final NotificationService notificationService;
     private final FcmService fcmService;
+    private final LivraisonClientService livraisonClientService;
 
 
     // ═══ CREATE ═══
@@ -37,8 +38,8 @@ public class PaiementService {
     // Ajouter capture + référence
     @Transactional
     public PaiementDTO creerPaiement(Long commandeId, Double montant, String modePaiement,
-            String captureBase64,
-            String reference) {
+                                     String captureBase64,
+                                     String reference) {
 
         var commande = commandeRepository
                 .findById(commandeId)
@@ -59,6 +60,15 @@ public class PaiementService {
         } catch (IllegalArgumentException e) {
             throw new RuntimeException(
                     "Mode invalide: " + modePaiement);
+        }
+
+        // En ligne : l'opérateur garantit le débit → trace complète tout de suite.
+        // Espèces : reste EN_ATTENTE jusqu'à confirmerPaiement() par le prestataire.
+        boolean enLigne = mode != ModePaiement.ESPECES;
+
+        // Livraison à domicile : le client doit avoir choisi (livraison ou retrait) AVANT de payer en ligne
+        if (enLigne) {
+            livraisonClientService.exigerChoixAvantPaiement(commande);
         }
 
         Paiement paiement = new Paiement();
@@ -85,29 +95,38 @@ public class PaiementService {
                         + ". Veuillez confirmer !",
                 "PAIEMENT_RECU");
 
-        // ← statut PAIEMENT
-        commande.setStatutCommande(StatutCommande.CLOTUREE); // ← client paie → clôture directe
-        commande.setEtapeCourante(null);
-
-        // En ligne : l'opérateur garantit le débit → trace complète tout de suite.
-        // Espèces : reste EN_ATTENTE jusqu'à confirmerPaiement() par le prestataire.
-        boolean enLigne = mode != ModePaiement.ESPECES;
         paiement.setConfirmeClient(enLigne);
         if (enLigne) {
             paiement.setStatut(StatutPaiement.EFFECTUE);
             paiement.setDatePaiement(LocalDateTime.now());
         }
 
+        // ← Suite de la commande
+        //   • livraison à domicile demandée → étape de livraison (le client clôture en confirmant la réception) ;
+        //     en espèces, la commande attend d'abord que le prestataire confirme avoir reçu l'argent ;
+        //   • sinon (retrait, ou service sans livraison) → clôture directe, comme avant.
+        boolean aLivrer = false;
+        boolean attendConfirmationEspeces = !enLigne && livraisonClientService.livraisonPrevue(commande);
+        if (!attendConfirmationEspeces) {
+            aLivrer = livraisonClientService.appliquerSuiteApresPaiement(commande);
+        }
+
         commandeRepository.save(commande);
 
         // ← Notifier prestataire
+        String suitePrestataire = aLivrer
+                ? " Le client veut être livré : confiez la livraison à un agent."
+                : (attendConfirmationEspeces
+                ? " Une fois l'argent reçu, confirmez le paiement : la livraison pourra alors commencer."
+                : "");
         notificationService.envoyer(
                 commande.getPrestataire().getId(),
                 "PAIEMENT_RECU",
                 "Paiement de " + montant
                         + " FCFA reçu via " + modePaiement
                         + " — Commande #" + commandeId
-                        + ". Veuillez confirmer la réception !");
+                        + ". Veuillez confirmer la réception !"
+                        + suitePrestataire);
 
         return toDTO(saved);
     }
@@ -123,7 +142,7 @@ public class PaiementService {
     }
 
     // ← FIX 3 : confirmerPaiement (Prestataire)
-    // Passe EN_LIVRAISON pas CLOTUREE !
+    // Livraison demandée → étape de livraison ; sinon clôture (voir LivraisonClientService)
     @Transactional
     public PaiementDTO confirmerPaiement(Long id) {
 
@@ -153,21 +172,26 @@ public class PaiementService {
 
 
 
-        // ← Passer EN_LIVRAISON
-        // (pas CLOTUREE directement !)
+        // ← La suite dépend du choix du client :
+        //   • commande encore au paiement (espèces) → livraison à domicile demandée : étape de livraison ;
+        //     sinon clôture, comme avant ;
+        //   • commande déjà passée à la suite lors du paiement (en ligne) → on ne touche à rien.
         var commande = paiement.getCommande();
-        commande.setStatutCommande(StatutCommande.CLOTUREE);
-        commande.setEtapeCourante(null);
-        commandeRepository.save(commande);
+        if (commande.getStatutCommande() == StatutCommande.ATTENTE_PAIEMENT) {
+            livraisonClientService.appliquerSuiteApresPaiement(commande);
+            commandeRepository.save(commande);
+        }
+        boolean aLivrer = commande.getStatutCommande() == StatutCommande.EN_COURS
+                && Boolean.TRUE.equals(commande.getLivraisonDemandee());
+        boolean cloturee = commande.getStatutCommande() == StatutCommande.CLOTUREE;
 
         // ← Notifier client
         notificationService.envoyer(
                 commande.getClient().getId(),
                 "PAIEMENT_CONFIRME",
-                "Votre paiement a été confirmé ! "
-                        + "Votre commande #"
-                        + commande.getId()
-                        + " est en cours de livraison.");
+                "Votre paiement a été confirmé !"
+                        + (aLivrer ? " Votre commande #" + commande.getId() + " va être livrée à domicile."
+                        : (cloturee ? " Votre commande #" + commande.getId() + " est clôturée. Merci !" : "")));
 
         // ← Notifier prestataire
         notificationService.envoyer(
@@ -175,8 +199,9 @@ public class PaiementService {
                 "PAIEMENT_CONFIRME",
                 "Paiement commande #"
                         + commande.getId()
-                        + " confirmé ! Assignez un agent "
-                        + "pour la livraison.");
+                        + " confirmé !"
+                        + (aLivrer ? " Assignez un agent pour la livraison si ce n'est pas déjà fait."
+                        : (cloturee ? " La commande est clôturée." : "")));
 
         return toDTO(saved);
     }
@@ -293,5 +318,3 @@ public class PaiementService {
     }
 
 }
-
-

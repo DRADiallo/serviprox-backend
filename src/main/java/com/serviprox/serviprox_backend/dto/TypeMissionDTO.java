@@ -20,4 +20,11 @@ public class TypeMissionDTO {
     /** Statut de cette affectation, si elle existe. */
     private String statutAffectation;
     private String nomAgent;
+    /**
+     * Faux si la mission ne peut plus être confiée : commande clôturée ou annulée, ou commande déjà passée
+     * au-delà de l'étape de cette mission (règle AssignationMission).
+     */
+    private Boolean assignable;
+    /** Pourquoi (phrase prête à afficher) quand « assignable » est faux ; null sinon. */
+    private String raisonRefus;
 }

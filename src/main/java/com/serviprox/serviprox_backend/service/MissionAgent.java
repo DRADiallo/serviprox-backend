@@ -26,6 +26,8 @@ import com.serviprox.serviprox_backend.repository.ConfigPrestataireRepository;
 import com.serviprox.serviprox_backend.repository.LieuCommandeRepository;
 import com.serviprox.serviprox_backend.repository.PreuveRealisationRepository;
 import com.serviprox.serviprox_backend.repository.ProfilVitrineRepository;
+import com.serviprox.serviprox_backend.service.MissionConfig.Etape;
+import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -385,6 +387,10 @@ public class MissionAgent {
             dto.setCouleur(type.couleur());
             dto.setEtapeCommande(type.etapeCommande());
             dto.setNombreEtapes(type.etapes().size());
+            // Commande clôturée, ou déjà passée au-delà de l'étape de cette mission : on ne peut plus la confier
+            AssignationMission.Decision decision = verifierAssignation(commande, type);
+            dto.setAssignable(decision.autorisee());
+            dto.setRaisonRefus(decision.pourLaTuile());
             Optional<Affectation> existante = affectations.stream()
                     .filter(x -> type.code().equalsIgnoreCase(x.getTypeAffectation())
                             && !MissionProgression.REFUSEE.equals(x.getStatut()))
@@ -419,12 +425,19 @@ public class MissionAgent {
         }
         Contexte ctx = new Contexte();
         MissionConfig config = configDe(commande, ctx);
-        String code;
+        TypeMission voulu;
         if (config.estVide()) {
-            code = MissionConfig.neutre(typeMission).code(); // service sans mission configurée : mission neutre
+            voulu = MissionConfig.neutre(typeMission); // service sans mission configurée : mission neutre
         } else {
-            code = config.type(typeMission).map(TypeMission::code)
+            voulu = config.type(typeMission)
                     .orElseThrow(() -> new IllegalArgumentException("Type de mission inconnu pour ce service"));
+        }
+        String code = voulu.code();
+        // Contrôle de saisie : plus de mission sur une commande clôturée ou annulée, ni d'une étape déjà dépassée
+        // (collecte alors que la commande est en traitement…). AVANT tout effet : rien n'est supprimé ni envoyé.
+        AssignationMission.Decision decision = verifierAssignation(commande, voulu);
+        if (!decision.autorisee()) {
+            throw new IllegalArgumentException(decision.pourLeRefus(voulu.libelle()));
         }
         // Une affectation refusée ne doit pas empêcher d'en confier une autre à un autre agent
         affectationRepository.findByCommandeIdAndTypeAffectation(commandeId, code)
@@ -705,6 +718,13 @@ public class MissionAgent {
     private TypeMission typeDe(Affectation a, Contexte ctx) {
         MissionConfig config = a.getCommande() != null ? configDe(a.getCommande(), ctx) : MissionConfig.parDefaut();
         return config.typeOuNeutre(a.getTypeAffectation());
+    }
+
+    /** « Peut-on encore confier cette mission ? » (règle de la couche 1) appliquée à cette commande et à ce type. */
+    private static AssignationMission.Decision verifierAssignation(Commande commande, TypeMission type) {
+        return AssignationMission.verifier(
+                commande.getStatutCommande() == null ? null : commande.getStatutCommande().name(),
+                commande.getEtapeCourante(), commande.getEtapesEffectives(), type.etapeCommande());
     }
 
     private static Etape trouverEtape(TypeMission type, String code) {

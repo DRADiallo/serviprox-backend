@@ -1,6 +1,9 @@
 package com.serviprox.serviprox_backend;
 
 import com.serviprox.serviprox_backend.config.MissionDefauts;
+import com.serviprox.serviprox_backend.service.MissionConfig;
+import com.serviprox.serviprox_backend.service.MissionConfig.Etape;
+import com.serviprox.serviprox_backend.service.MissionConfig.TypeMission;
 import com.serviprox.serviprox_backend.service.MissionProgression;
 import com.serviprox.serviprox_backend.service.MissionProgression.Resultat;
 import com.serviprox.serviprox_backend.service.MissionProgression.Verdict;
