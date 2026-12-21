@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.serviprox.serviprox_backend.service.PrealableBilanService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
@@ -21,8 +23,13 @@ import java.util.regex.Pattern;
  *   PUT /api/commande/{id}/avancer          (le moteur d'étapes)
  *   PUT /api/commande/{id}/statut?statut=CONFIRMEE   (le bouton « Confirmer » de la liste)
  * et répond 409 {"error": "…"} avec la phrase à afficher. Aucun contrôleur existant n'est modifié.
+ *
+ * Chaque passage est écrit dans le journal du serveur (« Garde bilan : … ») : on y voit si la commande a été
+ * REFUSÉE ou LAISSÉE PASSER. Aucune ligne = la requête n'a jamais atteint le garde-fou (serveur pas à jour).
  */
 public class GardeBilan implements HandlerInterceptor {
+
+    private static final Logger log = LoggerFactory.getLogger(GardeBilan.class);
 
     private static final Pattern CHEMIN =
             Pattern.compile("^.*/api/commande/(\\d{1,18})/(avancer|fixer-prix|statut)/?$");
@@ -43,8 +50,11 @@ public class GardeBilan implements HandlerInterceptor {
         }
         String obstacle = service.obstacleAvantBilan(commandeId);
         if (obstacle == null) {
+            log.info("Garde bilan : {} laissé passer (commande {} : aucune mission à attendre)",
+                    requete.getRequestURI(), commandeId);
             return true;
         }
+        log.info("Garde bilan : {} REFUSÉ (commande {}) — {}", requete.getRequestURI(), commandeId, obstacle);
         reponse.setStatus(409);
         reponse.setContentType("application/json;charset=UTF-8");
         reponse.getWriter().write(json(obstacle));

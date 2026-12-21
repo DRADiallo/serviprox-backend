@@ -1,5 +1,6 @@
 package com.serviprox.serviprox_backend.config;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.List;
@@ -90,7 +91,7 @@ public final class MissionDefauts {
             """;
 
 
-    /** Première version de départ du pressing (avant le choix de la livraison par le client) : voir ANCIENNES_VERSIONS. */
+    /** Version du 17/12 : la collecte avant le bilan, mais pas encore le choix de la livraison par le client (voir ANCIENNES_VERSIONS). */
     private static final String PRESSING_V1 = """
             {
               "missions": [
@@ -134,6 +135,121 @@ public final class MissionDefauts {
                     { "code": "LIVRE", "libelle": "Commande remise au client", "cible": "CLIENT",
                       "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
                       "notifie": "PRESTATAIRE", "message": "La commande a été remise au client." }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Version du 12/12, la toute première (ni la collecte avant le bilan, ni le choix de la livraison) : voir ANCIENNES_VERSIONS. */
+    private static final String PRESSING_V0 = """
+            {
+              "missions": [
+                {
+                  "code": "COLLECTE",
+                  "libelle": "Collecte chez le client",
+                  "icone": "domicile",
+                  "couleur": "vert",
+                  "etapeCommande": "collecte",
+                  "consignes": "Vérifiez le contenu avec le client avant de partir, puis photographiez les articles.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre agent est en route pour la collecte." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré les articles", "cible": "CLIENT",
+                      "preuve": "COLLECTE_CLIENT", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Articles remis au prestataire", "cible": "PRESTATAIRE",
+                      "arrivee": true, "preuve": "RECEPTION_PRESTATAIRE",
+                      "notifie": "PRESTATAIRE", "message": "Les articles collectés sont arrivés à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "LIVRAISON",
+                  "libelle": "Livraison au client",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "livraison",
+                  "consignes": "Remettez la commande au client et photographiez la remise.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher la commande", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré la commande à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre commande est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "LIVRE", "libelle": "Commande remise au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE", "message": "La commande a été remise au client." }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Version du 12/12 de la réparation (sans la prise en charge avant le bilan) : voir ANCIENNES_VERSIONS. */
+    private static final String REPARATION_V0 = """
+            {
+              "missions": [
+                {
+                  "code": "PRISE_EN_CHARGE",
+                  "libelle": "Prise en charge de l'équipement",
+                  "icone": "outil",
+                  "couleur": "ambre",
+                  "etapeCommande": "diagnostic",
+                  "consignes": "Constatez l'état de l'appareil avec le client et photographiez-le avant de l'emporter.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route pour prendre votre équipement." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "ETAT_CONSTATE", "libelle": "État de l'équipement constaté", "cible": "CLIENT",
+                      "preuve": "AVANT_INTERVENTION", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Équipement remis à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true, "notifie": "PRESTATAIRE",
+                      "message": "L'équipement du client est arrivé à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "INTERVENTION_SITE",
+                  "libelle": "Intervention sur site",
+                  "icone": "outil",
+                  "couleur": "violet",
+                  "etapeCommande": "reparation",
+                  "consignes": "Photographiez l'appareil avant et après l'intervention.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true, "preuve": "AVANT_INTERVENTION" },
+                    { "code": "INTERVENTION", "libelle": "Début de l'intervention", "cible": "CLIENT",
+                      "chrono": true },
+                    { "code": "TERMINEE", "libelle": "Intervention terminée", "cible": "CLIENT",
+                      "preuve": "APRES_INTERVENTION", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE", "message": "L'intervention sur site est terminée." }
+                  ]
+                },
+                {
+                  "code": "RESTITUTION",
+                  "libelle": "Restitution de l'équipement",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "restitution",
+                  "consignes": "Faites tester l'appareil par le client avant de le lui laisser.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher l'équipement", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré l'équipement", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre équipement réparé est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RESTITUE", "libelle": "Équipement restitué au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE" }
                   ]
                 }
               ]
@@ -244,9 +360,14 @@ public final class MissionDefauts {
     /**
      * Versions de départ DÉJÀ livrées, remplacées par la version actuelle tant que personne ne les a modifiées.
      * (Une configuration modifiée par l'administrateur ne correspond à aucune d'elles : elle n'est jamais touchée.)
+     *
+     * Pourquoi la toute première version (12/12) y figure aussi : une base qui l'a gardée n'a NI la règle
+     * « la collecte avant le bilan » NI le choix de la livraison par le client, et rien ne le dit : le prestataire
+     * peut alors faire avancer une commande en collecte à domicile sans que l'agent ait collecté.
      */
     private static final Map<String, List<String>> ANCIENNES_VERSIONS = Map.of(
-            "pressing", List.of(PRESSING_V1));
+            "pressing", List.of(PRESSING_V0, PRESSING_V1),
+            "reparation", List.of(REPARATION_V0));
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -277,6 +398,32 @@ public final class MissionDefauts {
             }
         }
         return null;
+    }
+
+    /**
+     * Vrai si la configuration de départ de ce service exige une mission avant le bilan (pressing : la collecte ;
+     * réparation : la prise en charge). Sert au journal de démarrage : une règle attendue mais absente est signalée.
+     * Lit la configuration de départ, ne teste jamais le nom d'un service : un nouveau service sans règle de départ
+     * n'est pas concerné.
+     */
+    public static boolean regleAvantBilanAttendue(String typeService) {
+        if (typeService == null) {
+            return false;
+        }
+        String depart = PAR_SERVICE.get(typeService.trim().toLowerCase(Locale.ROOT));
+        if (depart == null) {
+            return false;
+        }
+        try {
+            for (JsonNode mission : MAPPER.readTree(depart).path("missions")) {
+                if (mission.path("avantBilan").asBoolean(false)) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        return false;
     }
 
     /** Deux textes JSON qui disent la même chose (mise en page et ordre des clés ignorés) ; faux si l'un est illisible. */

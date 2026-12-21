@@ -54,7 +54,8 @@ public class PrealableBilanService {
     /**
      * Le message à montrer si le bilan doit attendre ; null si la voie est libre.
      * Ne regarde que les commandes qui attendent leur bilan (statut CREE) : pour toutes les autres,
-     * la réponse est immédiate. Une erreur imprévue ne bloque jamais le prestataire (elle est seulement journalisée).
+     * la réponse est immédiate. Une erreur imprévue ne bloque jamais le prestataire, mais elle est journalisée en ERREUR
+     * avec sa trace ; et quand la configuration n'exige rien pour la commande, le journal le dit (mode de dépôt compris).
      */
     @Transactional(readOnly = true)
     public String obstacleAvantBilan(Long commandeId) {
@@ -64,9 +65,15 @@ public class PrealableBilanService {
                 return null;
             }
             PrealableBilanDTO etat = evaluer(commande);
+            if (!Boolean.TRUE.equals(etat.getRequis())) {
+                // Le cas qui passe inaperçu à l'écran : la configuration n'exige rien pour ce mode de dépôt.
+                log.info("Mission avant le bilan : commande {} (mode de dépôt « {} ») : la configuration de son prestataire "
+                        + "n'exige aucune mission avant le bilan", commandeId, commande.getModeDepot());
+            }
             return Boolean.TRUE.equals(etat.getBloque()) ? etat.getMessage() : null;
         } catch (RuntimeException e) {
-            log.warn("Mission avant bilan : contrôle ignoré pour la commande {} ({})", commandeId, e.toString());
+            // Le prestataire n'est pas bloqué par une panne du contrôle, mais la panne doit se voir dans le journal.
+            log.error("Mission avant le bilan : contrôle IGNORÉ pour la commande {} : elle n'est PAS protégée", commandeId, e);
             return null;
         }
     }
