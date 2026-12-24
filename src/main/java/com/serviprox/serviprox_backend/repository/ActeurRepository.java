@@ -13,4 +13,8 @@ public interface ActeurRepository extends JpaRepository<Acteur , Long> {
     // Pour le login OTP et resendOtp
     Optional<Acteur> findByTelephone(
             String telephone);
+
+    // AJOUT : ce numéro appartient-il déjà à UN AUTRE compte ?
+    // Pour « Mon compte » : changer son numéro de téléphone.
+    boolean existsByTelephoneAndIdNot(String telephone, Long id);
 }

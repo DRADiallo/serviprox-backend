@@ -50,4 +50,40 @@ public class SmsService {
         log.info(
                 "╚══════════════════════════════╝");
     }
+
+    // ═══════════════════════════════════════
+    // Mot de passe oublié — AJOUT 24/12
+    // ───────────────────────────────────────
+    // Même principe que envoyerOtp : simulation dans le journal du serveur.
+    // En production → remplacer le contenu de ces deux méthodes par le vrai fournisseur de SMS
+    // (et NE PLUS écrire le code dans le journal).
+    // ═══════════════════════════════════════
+    public void envoyerCodeReinitialisation(
+            String telephone, String code, int minutes) {
+
+        log.info(
+                "╔══════════════════════════════╗");
+        log.info(
+                "║  SMS ServiProx               ║");
+        log.info(
+                "║  MOT DE PASSE OUBLIÉ         ║");
+        log.info(
+                "║  Destinataire : {}", telephone);
+        log.info(
+                "║  Code         : {}", code);
+        log.info(
+                "║  Valable      : {} minutes", minutes);
+        log.info(
+                "╚══════════════════════════════╝");
+    }
+
+    // Avis envoyé après le changement : si ce n'est pas le titulaire qui l'a fait, il le sait aussitôt.
+    public void envoyerAvisMotDePasseModifie(String telephone) {
+
+        log.info(
+                "SMS ServiProx → {} : votre mot de passe vient d'être modifié. "
+                        + "Si ce n'est pas vous, contactez le support.",
+                telephone);
+    }
+
 }
