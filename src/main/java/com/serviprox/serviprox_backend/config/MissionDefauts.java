@@ -256,8 +256,164 @@ public final class MissionDefauts {
             }
             """;
 
-    /** Réparation : prise en charge de l'équipement, intervention sur site, restitution. */
+    /**
+     * Réparation : prise en charge de l'équipement, intervention sur site, restitution.
+     *
+     * « modesLibres » (24/12) : les modes de dépôt qui ne demandent AUCUN agent. Le client d'une réparation peut
+     * toujours apporter lui-même son appareil : ce mode est ajouté à la liste du prestataire (voir ModesDepot),
+     * même s'il n'a coché que « Collecte à domicile ». Aucune mission n'est alors exigée avant le devis.
+     *
+     * Retour de l'appareil (24/12) : comme la livraison du pressing, la RESTITUTION est AU CHOIX DU CLIENT
+     * (« optionClient »). Elle est rattachée à l'étape « livraison », qui suit le paiement (voir EtapesDefauts) :
+     * le client choisit avant de payer « on me rapporte l'appareil » ou « je viens le chercher à l'atelier », puis
+     * confirme la réception (voir LivraisonClient). Rien de cela n'est écrit dans le code : ce sont ces données.
+     */
     public static final String REPARATION = """
+            {
+              "modesLibres": ["Dépôt et récupération"],
+              "missions": [
+                {
+                  "code": "PRISE_EN_CHARGE",
+                  "libelle": "Prise en charge de l'équipement",
+                  "icone": "outil",
+                  "couleur": "ambre",
+                  "etapeCommande": "diagnostic",
+                  "avantBilan": true,
+                  "modesDepot": ["Collecte domicile", "Collecte à domicile"],
+                  "consignes": "Constatez l'état de l'appareil avec le client et photographiez-le avant de l'emporter.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route pour prendre votre équipement." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "ETAT_CONSTATE", "libelle": "État de l'équipement constaté", "cible": "CLIENT",
+                      "preuve": "AVANT_INTERVENTION", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Équipement remis à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true, "notifie": "PRESTATAIRE",
+                      "message": "L'équipement du client est arrivé à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "INTERVENTION_SITE",
+                  "libelle": "Intervention sur site",
+                  "icone": "outil",
+                  "couleur": "violet",
+                  "etapeCommande": "reparation",
+                  "consignes": "Photographiez l'appareil avant et après l'intervention.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true, "preuve": "AVANT_INTERVENTION" },
+                    { "code": "INTERVENTION", "libelle": "Début de l'intervention", "cible": "CLIENT",
+                      "chrono": true },
+                    { "code": "TERMINEE", "libelle": "Intervention terminée", "cible": "CLIENT",
+                      "preuve": "APRES_INTERVENTION", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE", "message": "L'intervention sur site est terminée." }
+                  ]
+                },
+                {
+                  "code": "RESTITUTION",
+                  "libelle": "Restitution de l'équipement",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "livraison",
+                  "optionClient": true,
+                  "questionClient": "Souhaitez-vous qu'on vous rapporte l'appareil à domicile ?",
+                  "reponseOui": "Oui, rapportez-moi l'appareil",
+                  "reponseNon": "Non, je viendrai le récupérer à l'atelier",
+                  "consignes": "Faites tester l'appareil par le client avant de le lui laisser.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher l'équipement", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré l'équipement", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre équipement réparé est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RESTITUE", "libelle": "Équipement restitué au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "CLIENT",
+                      "message": "Votre appareil vous a été restitué. Vérifiez-le, puis confirmez la réception dans l'application." }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Version du 24/12 (lot précédent) de la réparation : la restitution n'était pas encore au choix du client : voir ANCIENNES_VERSIONS. */
+    private static final String REPARATION_V2 = """
+            {
+              "modesLibres": ["Dépôt et récupération"],
+              "missions": [
+                {
+                  "code": "PRISE_EN_CHARGE",
+                  "libelle": "Prise en charge de l'équipement",
+                  "icone": "outil",
+                  "couleur": "ambre",
+                  "etapeCommande": "diagnostic",
+                  "avantBilan": true,
+                  "modesDepot": ["Collecte domicile", "Collecte à domicile"],
+                  "consignes": "Constatez l'état de l'appareil avec le client et photographiez-le avant de l'emporter.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route pour prendre votre équipement." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "ETAT_CONSTATE", "libelle": "État de l'équipement constaté", "cible": "CLIENT",
+                      "preuve": "AVANT_INTERVENTION", "preuveObligatoire": true },
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars vers l'atelier", "cible": "PRESTATAIRE" },
+                    { "code": "REMIS", "libelle": "Équipement remis à l'atelier", "cible": "PRESTATAIRE",
+                      "arrivee": true, "notifie": "PRESTATAIRE",
+                      "message": "L'équipement du client est arrivé à l'atelier." }
+                  ]
+                },
+                {
+                  "code": "INTERVENTION_SITE",
+                  "libelle": "Intervention sur site",
+                  "icone": "outil",
+                  "couleur": "violet",
+                  "etapeCommande": "reparation",
+                  "consignes": "Photographiez l'appareil avant et après l'intervention.",
+                  "etapes": [
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Le technicien est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true, "preuve": "AVANT_INTERVENTION" },
+                    { "code": "INTERVENTION", "libelle": "Début de l'intervention", "cible": "CLIENT",
+                      "chrono": true },
+                    { "code": "TERMINEE", "libelle": "Intervention terminée", "cible": "CLIENT",
+                      "preuve": "APRES_INTERVENTION", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE", "message": "L'intervention sur site est terminée." }
+                  ]
+                },
+                {
+                  "code": "RESTITUTION",
+                  "libelle": "Restitution de l'équipement",
+                  "icone": "livraison",
+                  "couleur": "bleu",
+                  "etapeCommande": "restitution",
+                  "consignes": "Faites tester l'appareil par le client avant de le lui laisser.",
+                  "etapes": [
+                    { "code": "EN_ROUTE_ATELIER", "libelle": "Je pars chercher l'équipement", "cible": "PRESTATAIRE" },
+                    { "code": "RECUPERE", "libelle": "J'ai récupéré l'équipement", "cible": "PRESTATAIRE",
+                      "arrivee": true },
+                    { "code": "EN_ROUTE", "libelle": "Je pars chez le client", "cible": "CLIENT",
+                      "notifie": "CLIENT", "message": "Votre équipement réparé est en route." },
+                    { "code": "SUR_PLACE", "libelle": "Je suis arrivé chez le client", "cible": "CLIENT",
+                      "arrivee": true },
+                    { "code": "RESTITUE", "libelle": "Équipement restitué au client", "cible": "CLIENT",
+                      "preuve": "LIVRAISON_CLIENT", "preuveObligatoire": true,
+                      "notifie": "PRESTATAIRE" }
+                  ]
+                }
+              ]
+            }
+            """;
+
+    /** Version d'avant le 24/12 de la réparation (sans les modes libres) : voir ANCIENNES_VERSIONS. */
+    private static final String REPARATION_V1 = """
             {
               "missions": [
                 {
@@ -367,7 +523,7 @@ public final class MissionDefauts {
      */
     private static final Map<String, List<String>> ANCIENNES_VERSIONS = Map.of(
             "pressing", List.of(PRESSING_V0, PRESSING_V1),
-            "reparation", List.of(REPARATION_V0));
+            "reparation", List.of(REPARATION_V0, REPARATION_V1, REPARATION_V2));
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

@@ -278,10 +278,13 @@ class FichesConfigTest {
     @Test
     void lesFichesDUneEtapeSontRetrouveesParTousLesNoms() {
         FichesConfig c = cfg(FichesDefauts.REPARATION);
-        assertEquals(List.of("DEMANDE"), codesDe(c.deLEtape("CREE")));
+        assertEquals(List.of("DEMANDE", "DIAGNOSTIC"), codesDe(c.deLEtape("CREE")));
+        assertTrue(c.deLEtape("diagnostic").isEmpty(), "plus aucune fiche n'est attachée à l'ancienne étape « diagnostic »");
         assertEquals(List.of("COMPTE_RENDU"), codesDe(c.deLEtape("en réparation")));
         assertEquals(List.of("COMPTE_RENDU"), codesDe(c.deLEtape("reparation")));
         assertEquals(List.of("RECEPTION"), codesDe(c.deLEtape("attente_paiement")));
+        assertEquals(List.of("RECEPTION"), codesDe(c.deLEtape("livraison")), "le retour de l'appareil");
+        assertEquals(List.of("RECEPTION"), codesDe(c.deLEtape("en livraison")));
         assertTrue(c.deLEtape("inconnue").isEmpty());
         assertTrue(c.deLEtape(null).isEmpty());
     }
@@ -767,22 +770,30 @@ class FichesConfigTest {
         assertTrue(demande.bloquante());
         assertNull(demande.agenda());
         assertEquals(5, demande.champs().size());
-        assertEquals(List.of("En atelier (je dépose l'appareil)", "Sur site (le technicien vient chez moi)"),
+        assertEquals(List.of("À l'atelier", "Sur site (le technicien vient chez moi)"),
                 demande.champ("lieuIntervention").get().valeurs());
         assertEquals(List.of("Sur site (le technicien vient chez moi)"), demande.champ("lieuIntervention").get().adresseSi());
         Fiche diagnostic = c.fiche("DIAGNOSTIC").get();
+        assertEquals("CREE", diagnostic.etape(), "le diagnostic se fait dès la réception de l'appareil, avant le devis");
+        assertTrue(diagnostic.bloquante());
         assertEquals("PRESTATAIRE", diagnostic.acteur());
         assertEquals(List.of("CLIENT", "PRESTATAIRE"), diagnostic.visiblePar());
         assertEquals("CLIENT", diagnostic.notifie());
         assertEquals("Le diagnostic de votre appareil est disponible.", diagnostic.message());
         assertEquals("AVANT_INTERVENTION", diagnostic.preuve());
-        assertFalse(diagnostic.preuveObligatoire());
+        assertTrue(diagnostic.preuveObligatoire(), "photo de l'appareil à la réception : exigée");
+        assertEquals(List.of("constat", "reparable", "travauxPrevus", "delaiJours"),
+                diagnostic.champs().stream().map(Champ::code).toList(),
+                "le coût n'est plus saisi ici : c'est le devis qui le fixe");
+        assertTrue(diagnostic.champ("coutEstime").isEmpty());
         Fiche compteRendu = c.fiche("COMPTE_RENDU").get();
         assertEquals(List.of("reparation", "EN_REPARATION"), compteRendu.etapes());
         assertEquals("APRES_INTERVENTION", compteRendu.preuve());
         assertEquals("CLIENT", compteRendu.notifie());
         Fiche reception = c.fiche("RECEPTION").get();
-        assertEquals(List.of("restitution", "ATTENTE_PAIEMENT"), reception.etapes());
+        assertEquals(List.of("livraison", "EN_LIVRAISON", "restitution", "ATTENTE_PAIEMENT"), reception.etapes(),
+                "attachée au retour de l'appareil ; au paiement pour une commande sans étape de livraison");
+        assertEquals("livraison", reception.etape());
         assertEquals("CLIENT", reception.acteur());
         assertEquals("PRESTATAIRE", reception.notifie());
         assertEquals(Type.NOTE, reception.champ("note").get().type());
@@ -842,9 +853,8 @@ class FichesConfigTest {
     void uneSaisieTypeEstAccepteePourChaqueFicheDeDepart() {
         FichesConfig r = cfg(FichesDefauts.REPARATION);
         assertNull(erreur(r.fiche("DEMANDE").get(), v("categorieAppareil", "Ordinateur", "descriptionPanne", "Écran noir",
-                "lieuIntervention", "En atelier (je dépose l'appareil)")));
-        assertNull(erreur(r.fiche("DIAGNOSTIC").get(), v("constat", "Carte mère", "reparable", "Oui", "coutEstime", "15 000",
-                "delaiJours", 3)));
+                "lieuIntervention", "À l'atelier")));
+        assertNull(erreur(r.fiche("DIAGNOSTIC").get(), v("constat", "Carte mère", "reparable", "Oui", "delaiJours", 3)));
         assertNull(erreur(r.fiche("COMPTE_RENDU").get(), v("travauxRealises", "Carte remplacée", "testFinal",
                 "Fonctionne normalement", "garantieJours", 90)));
         assertNull(erreur(r.fiche("RECEPTION").get(), v("conforme", "Oui, tout est conforme", "note", 5)));

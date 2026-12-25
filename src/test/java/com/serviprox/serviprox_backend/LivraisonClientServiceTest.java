@@ -341,7 +341,7 @@ class LivraisonClientServiceTest {
     @Test
     void unServiceSansLeChoixDansSaConfigurationNeLePropose() {
         unPressingAvecAgents(null);
-        config.getConfigurationService().setMissionsAgent(MissionDefauts.REPARATION);
+        config.getConfigurationService().setMissionsAgent(MissionDefauts.SOINS);   // les soins n'ont pas ce choix
         uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_PRESSING);
         assertFalse(service().etat(COMMANDE, client(CLIENT)).getPossible());
         service().exigerChoixAvantPaiement(commande);
@@ -559,5 +559,93 @@ class LivraisonClientServiceTest {
         assertNotNull(commande.getReceptionConfirmeeLe());
         assertEquals(StatutCommande.EN_COURS, commande.getStatutCommande());
         assertEquals(1, notifications.size());
+    }
+
+    // ═════════ La réparation rapporte l'appareil comme le pressing livre la commande (24/12) ═════════
+
+    private static final String ETAPES_REPARATION_AVEC_RETOUR =
+            "[\"CREE\",\"CONFIRMEE\",\"diagnostic\",\"reparation\",\"ATTENTE_PAIEMENT\",\"livraison\",\"CLOTUREE\"]";
+
+    private void uneReparationAvecAgents(Boolean avecAgentDuPrestataire) {
+        ConfigurationService s = new ConfigurationService();
+        s.setTypeService("reparation");
+        s.setAvecAgent(false);   // le service de départ travaille sans agent : c'est le prestataire qui en a ou non
+        s.setMissionsAgent(MissionDefauts.REPARATION);
+        config = new ConfigPrestataire();
+        config.setConfigurationService(s);
+        config.setAvecAgent(avecAgentDuPrestataire);
+    }
+
+    @Test
+    void auPaiementLeClientDUneReparationChoisitSiOnLuiRapporteLAppareil() {
+        uneReparationAvecAgents(true);
+        uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_REPARATION_AVEC_RETOUR);
+        LivraisonClientDTO etat = service().etat(COMMANDE, client(CLIENT));
+        assertTrue(etat.getPossible());
+        assertTrue(etat.getChoixRequis());
+        assertEquals("Souhaitez-vous qu'on vous rapporte l'appareil à domicile ?", etat.getQuestion());
+        assertEquals("Oui, rapportez-moi l'appareil", etat.getReponseOui());
+        assertEquals("Non, je viendrai le récupérer à l'atelier", etat.getReponseNon());
+        assertEquals("RESTITUTION", etat.getCodeMission());
+        assertEquals("livraison", etat.getEtapeLivraison());
+        assertThrows(LivraisonClientService.ChoixRequis.class, () -> service().exigerChoixAvantPaiement(commande));
+    }
+
+    @Test
+    void unReparateurSansAgentNeRapportePasLAppareil() {
+        uneReparationAvecAgents(false);
+        uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_REPARATION_AVEC_RETOUR);
+        assertFalse(service().etat(COMMANDE, client(CLIENT)).getPossible());
+        service().exigerChoixAvantPaiement(commande);   // aucune exception : le paiement reste libre
+    }
+
+    @Test
+    void unReparateurQuiNAJamaisActiveLesAgentsHeriteDuServiceEtNeRapportePasLAppareil() {
+        uneReparationAvecAgents(null);
+        uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_REPARATION_AVEC_RETOUR);
+        assertFalse(service().etat(COMMANDE, client(CLIENT)).getPossible());
+    }
+
+    @Test
+    void uneCommandeDeReparationCreeeAvantLeRetourGardeSonComportement() {
+        uneReparationAvecAgents(true);
+        uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_REPARATION);   // rien après le paiement
+        assertFalse(service().etat(COMMANDE, client(CLIENT)).getPossible());
+        service().exigerChoixAvantPaiement(commande);
+    }
+
+    @Test
+    void leClientQuiDemandeLeRetourVoitSaCommandePartirEnLivraisonApresLePaiement() {
+        uneReparationAvecAgents(true);
+        uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_REPARATION_AVEC_RETOUR);
+        LivraisonClientDTO etat = service().choisir(COMMANDE, true, client(CLIENT));
+        assertTrue(etat.getLivraisonDemandee());
+        assertTrue(service().appliquerSuiteApresPaiement(commande), "payée : l'appareil est rapporté");
+        assertEquals(StatutCommande.EN_COURS, commande.getStatutCommande());
+        assertEquals("livraison", commande.getEtapeCourante());
+    }
+
+    @Test
+    void leClientQuiVientChercherSonAppareilVoitSaCommandeCloturee() {
+        uneReparationAvecAgents(true);
+        uneCommande(StatutCommande.ATTENTE_PAIEMENT, null, null, ETAPES_REPARATION_AVEC_RETOUR);
+        service().choisir(COMMANDE, false, client(CLIENT));
+        assertFalse(service().appliquerSuiteApresPaiement(commande), "retrait : rien à livrer");
+        assertEquals(StatutCommande.CLOTUREE, commande.getStatutCommande());
+    }
+
+    @Test
+    void lAppareilRapporteSeConfirmeParLeClientQuandLAgentAFini() {
+        uneReparationAvecAgents(true);
+        uneCommande(StatutCommande.EN_COURS, "livraison", true, ETAPES_REPARATION_AVEC_RETOUR);
+        paiement = new Paiement();
+        mission("TERMINEE", "RESTITUTION");
+        LivraisonClientDTO avant = service().etat(COMMANDE, client(CLIENT));
+        assertTrue(avant.getEnLivraison());
+        assertTrue(avant.getPeutConfirmer());
+        assertEquals("RESTITUTION", avant.getCodeMission());
+        service().confirmerReception(COMMANDE, client(CLIENT));
+        assertNotNull(commande.getReceptionConfirmeeLe());
+        assertEquals(StatutCommande.EN_COURS, commande.getStatutCommande(), "le prestataire clôture ensuite");
     }
 }

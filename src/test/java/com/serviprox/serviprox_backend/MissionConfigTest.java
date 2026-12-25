@@ -348,7 +348,8 @@ class MissionConfigTest {
 
     @Test
     void amorcageReparation() {
-        verifierAmorcage(MissionDefauts.REPARATION, 3, "diagnostic", "reparation", "restitution");
+        // la restitution est rattachee a l'etape « livraison » (retour de l'appareil, apres le paiement : 24/12)
+        verifierAmorcage(MissionDefauts.REPARATION, 3, "diagnostic", "reparation", "livraison");
         MissionConfig c = cfg(MissionDefauts.REPARATION);
         assertTrue(c.type("PRISE_EN_CHARGE").isPresent());
         assertTrue(c.type("INTERVENTION_SITE").isPresent());
